@@ -143,7 +143,7 @@ A request passes the login check (JWT), a controller and a service. `WorkspaceAc
 ./mvnw test
 ```
 
-143 tests with JUnit 5 and Mockito. Most start the whole app with a real, temporary PostgreSQL, so they need no Docker and no database of your own. They check among other things that an outsider gets a 404 for everything in someone else's workspace, that nobody can make themselves an admin, and that nobody can change the demo account.
+149 tests with JUnit 5 and Mockito. Most start the whole app with a real, temporary PostgreSQL, so they need no Docker and no database of your own. They check among other things that an outsider gets a 404 for everything in someone else's workspace, that nobody can make themselves an admin, that nobody can change the demo account, and that a database from an older version is brought up to date without losing rows.
 
 GitHub Actions runs them on every pull request.
 
