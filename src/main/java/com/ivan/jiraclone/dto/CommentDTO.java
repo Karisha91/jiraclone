@@ -2,13 +2,13 @@ package com.ivan.jiraclone.dto;
 
 import lombok.Data;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 @Data
 public class CommentDTO {
 
     private Long id;
     private String content;
-    private LocalDateTime createdAt;
+    private Instant createdAt;
     private String author;
     private String authorAvatarUrl;
 

@@ -14,13 +14,16 @@ import java.util.List;
 @Repository
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
-    Page<Comment> findByIssueId(long issueId, Pageable pageable);
+    /** Oldest first. The id decides between comments from the same moment, so no page skips or repeats one. */
+    @Query("SELECT c FROM Comment c WHERE c.issue.id = :issueId ORDER BY c.createdAt, c.id")
+    Page<Comment> findByIssueId(@Param("issueId") long issueId, Pageable pageable);
 
-    /** Only comments in workspaces the person owns or is a member of. */
+    /** Only comments in workspaces the person owns or is a member of. Oldest first. */
     @Query("""
             SELECT c FROM Comment c WHERE c.issue.project.workspace.id IN (
                 SELECT w.id FROM Workspace w LEFT JOIN w.owner o LEFT JOIN w.members m
                 WHERE o.username = :username OR m.username = :username)
+            ORDER BY c.createdAt, c.id
             """)
     List<Comment> findVisibleTo(@Param("username") String username);
 

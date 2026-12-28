@@ -8,5 +8,6 @@ public class OwnerSummary {
 
     private Long id;
     private String username;
+    private String avatarUrl;
 
 }

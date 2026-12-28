@@ -63,11 +63,12 @@ public class WorkspaceService {
         WorkspaceResponse workspaceResponse = new WorkspaceResponse();
         workspaceResponse.setName(workspace.getName());
         workspaceResponse.setDescription(workspace.getDescription());
-        workspaceResponse.setCreatedAt(workspace.getCreatedAt());
+        workspaceResponse.setCreatedAt(ServerTime.toInstant(workspace.getCreatedAt()));
         workspaceResponse.setId(workspace.getId());
         OwnerSummary ownerSummary = new OwnerSummary();
         ownerSummary.setUsername(owner.getUsername());
         ownerSummary.setId(owner.getId());
+        ownerSummary.setAvatarUrl(owner.getAvatarUrl());
         workspaceResponse.setOwner(ownerSummary);
         workspaceResponse.setMembers(workspace.getMembers().stream().map(member -> {
             MemberSummary memberSummary = new MemberSummary();

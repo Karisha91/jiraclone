@@ -57,7 +57,7 @@ public class CommentService {
     public CommentDTO convertCommentToDTO(Comment comment) {
         CommentDTO commentDTO = new CommentDTO();
         commentDTO.setId(comment.getId());
-        commentDTO.setCreatedAt(comment.getCreatedAt());
+        commentDTO.setCreatedAt(ServerTime.toInstant(comment.getCreatedAt()));
         commentDTO.setContent(comment.getContent());
         commentDTO.setAuthor(comment.getAuthor() != null ? comment.getAuthor().getUsername() : null);
         commentDTO.setAuthorAvatarUrl(comment.getAuthor() != null ? comment.getAuthor().getAvatarUrl() : null);
