@@ -168,6 +168,15 @@ public class IssueService {
                 assigneeId,
                 "You have been assigned to: " + issue.getTitle(), id
         ,null);
+        if (!user.isDemo()) { // the people in the demo have no real address
+            sendAssignmentEmail(user, issue);
+        }
+        auditLogService.logAction(principal.getName(), AuditAction.ISSUE_ASSIGNED, "Issue", issue.getId(), issue.getTitle());
+        return convertToDTO(saved);
+
+    }
+
+    private void sendAssignmentEmail(User user, Issue issue) {
         SimpleMailMessage mailMessage = new SimpleMailMessage();
         mailMessage.setTo(user.getEmail());
         mailMessage.setSubject("Assigned to: " + issue.getTitle());
@@ -177,9 +186,6 @@ public class IssueService {
         } catch (Exception e) {
             System.err.println("Failed to send assignment email: " + e.getMessage());
         }
-        auditLogService.logAction(principal.getName(), AuditAction.ISSUE_ASSIGNED, "Issue", issue.getId(), issue.getTitle());
-        return convertToDTO(saved);
-
     }
 
     public List<IssueDTO> getIssuesAssignedToMe(Principal principal) {

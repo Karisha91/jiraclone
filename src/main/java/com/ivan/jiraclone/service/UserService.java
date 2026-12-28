@@ -9,6 +9,7 @@ import com.ivan.jiraclone.enums.SubscriptionStatus;
 import com.ivan.jiraclone.exception.BadRequestException;
 import com.ivan.jiraclone.exception.DuplicateResourceException;
 import com.ivan.jiraclone.exception.ResourceNotFoundException;
+import com.ivan.jiraclone.exception.UnauthorizedException;
 import com.ivan.jiraclone.model.User;
 import com.ivan.jiraclone.security.JwtUtil;
 import jakarta.transaction.Transactional;
@@ -101,12 +102,13 @@ public class UserService {
         dto.setRole(user.getRole());
         dto.setAvatarUrl(user.getAvatarUrl());
         dto.setSubscriptionStatus(user.getSubscriptionStatus() != null ? user.getSubscriptionStatus() : SubscriptionStatus.FREE);
+        dto.setDemo(user.isDemo());
         return dto;
     }
 
     @Transactional
     public void deleteAccount(Principal principal) {
-        User user = findByUsername(principal.getName());
+        User user = findChangeable(principal);
         if (workspaceRepository.existsByOwnerId(user.getId())) {
             throw new DuplicateResourceException("Delete your workspaces first. Other people may be using them.");
         }
@@ -114,7 +116,7 @@ public class UserService {
     }
 
     public String uploadAvatar(Principal principal, MultipartFile avatar) {
-        User user = findByUsername(principal.getName());
+        User user = findChangeable(principal);
         String url = cloudinaryService.upload(avatar);
         user.setAvatarUrl(url);
         userRepository.save(user);
@@ -122,7 +124,7 @@ public class UserService {
     }
 
     public String updateUsername(Principal principal, String username) {
-        User user = findByUsername(principal.getName());
+        User user = findChangeable(principal);
         String newUsername = username.trim();
         if (newUsername.isEmpty()) {
             throw new BadRequestException("The username cannot be empty");
@@ -136,7 +138,7 @@ public class UserService {
     }
 
     public String changePassword(Principal principal, ChangePasswordRequest request) {
-        User user = findByUsername(principal.getName());
+        User user = findChangeable(principal);
         if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
             // Not 401: that would tell the frontend that the login itself has ended
             throw new BadRequestException("Old password is incorrect");
@@ -144,6 +146,19 @@ public class UserService {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
         return tokenFor(user);
+    }
+
+    /** Visitors share the demo account. One of them must not be able to lock out or mislead the others. */
+    public void requireNotDemo(User user) {
+        if (user.isDemo()) {
+            throw new UnauthorizedException("The demo account is shared, so it cannot be changed. Create your own account to try this.");
+        }
+    }
+
+    private User findChangeable(Principal principal) {
+        User user = findByUsername(principal.getName());
+        requireNotDemo(user);
+        return user;
     }
 
     // --- Subscription, called for events from Stripe ---

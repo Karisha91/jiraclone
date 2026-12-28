@@ -33,6 +33,10 @@ public interface WorkspaceRepository extends JpaRepository<Workspace, Long> {
 
     boolean existsByOwnerId(Long userId);
 
+    List<Workspace> findByOwnerId(Long userId);
+
+    List<Workspace> findByDemoTrue();
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "DELETE FROM workspace_members WHERE user_id = :userId", nativeQuery = true)
     void removeFromAllWorkspaces(@Param("userId") Long userId);

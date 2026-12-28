@@ -12,4 +12,6 @@ public class AccountDTO {
     private String role;
     private String avatarUrl;
     private SubscriptionStatus subscriptionStatus;
+    /** The shared demo account. It cannot be changed, so the profile page shows no forms. */
+    private boolean demo;
 }

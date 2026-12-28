@@ -29,4 +29,8 @@ public class User {
 
     private SubscriptionStatus subscriptionStatus;
 
+    /** Shared by all visitors of the demo, so nobody may change the account itself. */
+    @Column(nullable = false)
+    private boolean demo;
+
 }

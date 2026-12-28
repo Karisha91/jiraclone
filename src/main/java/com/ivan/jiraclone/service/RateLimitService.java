@@ -3,6 +3,7 @@ package com.ivan.jiraclone.service;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -13,6 +14,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public class RateLimitService {
 
     private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final String clientIpHeader;
+
+    public RateLimitService(@Value("${app.client-ip-header}") String clientIpHeader) {
+        this.clientIpHeader = clientIpHeader;
+    }
 
     /** Login, register and password reset: 5 tries a minute from one address. */
     public boolean allowRequest(HttpServletRequest request) {
@@ -29,8 +35,12 @@ public class RateLimitService {
                 .tryConsume(1);
     }
 
+    /**
+     * Anyone can send any X-Forwarded-For, so that header is never used.
+     * Behind a proxy, CLIENT_IP_HEADER names the one header that the proxy itself always overwrites.
+     */
     private String clientIp(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        return forwarded == null || forwarded.isEmpty() ? request.getRemoteAddr() : forwarded;
+        String address = clientIpHeader.isBlank() ? null : request.getHeader(clientIpHeader);
+        return address == null || address.isBlank() ? request.getRemoteAddr() : address.trim();
     }
 }

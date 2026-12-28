@@ -50,6 +50,12 @@ public class GlobalExceptionHandler {
         log.error("Stripe call failed", e);
         return new ResponseEntity<>("Could not start the payment. Try again later.", HttpStatus.BAD_GATEWAY);
     }
+
+    @ExceptionHandler(PictureUploadException.class)
+    public ResponseEntity<String> handlePictureUploadException(PictureUploadException e) {
+        return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_GATEWAY);
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<String> handleBadRequestException(BadRequestException e) {
         return new ResponseEntity<>(e.getMessage(), HttpStatus.BAD_REQUEST);

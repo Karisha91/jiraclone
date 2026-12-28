@@ -29,6 +29,10 @@ public class Workspace {
     private String description;
     private LocalDateTime createdAt;
 
+    /** The example workspace that DemoService makes again every night. */
+    @Column(nullable = false)
+    private boolean demo;
+
     @ManyToOne
     @JoinColumn(name = "owner_id")
     private User owner;

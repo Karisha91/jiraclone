@@ -1,11 +1,13 @@
 package com.ivan.jiraclone;
 
+import com.cloudinary.Cloudinary;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -15,6 +17,8 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
 
 import java.io.IOException;
 import java.util.Map;
@@ -61,6 +65,8 @@ abstract class IntegrationTest {
 
     @MockitoBean
     JavaMailSender mailSender;
+    @MockitoBean
+    Cloudinary cloudinary;
     @Autowired
     TestRestTemplate http;
     @Autowired
@@ -72,7 +78,7 @@ abstract class IntegrationTest {
 
     Answer callWithToken(String token, HttpMethod method, String url, Object body) {
         HttpHeaders headers = new HttpHeaders();
-        headers.set("X-Forwarded-For", UUID.randomUUID().toString()); // so the rate limit does not count all tests as one visitor
+        headers.set("X-Real-IP", UUID.randomUUID().toString()); // so the rate limit does not count all tests as one visitor
         if (token != null) {
             headers.setBearerAuth(token);
         }
@@ -94,6 +100,17 @@ abstract class IntegrationTest {
 
     Answer delete(Person person, String url) {
         return call(person, HttpMethod.DELETE, url, null);
+    }
+
+    Answer upload(Person person) {
+        MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
+        body.add("avatar", new ByteArrayResource("picture".getBytes()) {
+            @Override
+            public String getFilename() {
+                return "picture.png";
+            }
+        });
+        return post(person, "/api/users/me/upload", body);
     }
 
     /** Registers and logs in someone with a name no other test uses. The password is "secret". */

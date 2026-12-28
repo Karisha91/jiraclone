@@ -45,7 +45,7 @@ public class PasswordResetService {
     public void forgotPassword(String email) {
         User user = userService.findByEmail(email).orElse(null);
 
-        if (user == null) {
+        if (user == null || user.isDemo()) {
             return;
         }
 
@@ -81,6 +81,7 @@ public class PasswordResetService {
         PasswordResetToken passwordResetToken = passwordResetTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException("Invalid token"));
         User user = passwordResetToken.getUser();
+        userService.requireNotDemo(user);
         if (passwordResetToken.isUsed() || passwordResetToken.getExpiresAt().isBefore(LocalDateTime.now())) {
             throw new BadRequestException("Token is used or is expired");
         }

@@ -6,6 +6,7 @@ import com.ivan.jiraclone.dto.AuthResponse;
 import com.ivan.jiraclone.dto.RegisterRequest;
 import com.ivan.jiraclone.model.User;
 import com.ivan.jiraclone.security.JwtUtil;
+import com.ivan.jiraclone.service.DemoService;
 import com.ivan.jiraclone.service.RateLimitService;
 import com.ivan.jiraclone.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,16 +30,19 @@ public class AuthController {
     private final UserService userService;
     private final BCryptPasswordEncoder passwordEncoder;
     private final RateLimitService rateLimitService;
+    private final DemoService demoService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtUtil jwtUtil,
                           UserService userService,
-                          BCryptPasswordEncoder passwordEncoder, RateLimitService rateLimitService) {
+                          BCryptPasswordEncoder passwordEncoder, RateLimitService rateLimitService,
+                          DemoService demoService) {
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.rateLimitService = rateLimitService;
+        this.demoService = demoService;
     }
 
 
@@ -75,5 +79,15 @@ public class AuthController {
                     .body("Too many login attempts. Please try again later.");
         }
 
+    }
+
+    /** Opens the shared demo account. It needs no password, so none has to be published. */
+    @PostMapping("/demo")
+    public ResponseEntity<?> demo(HttpServletRequest request) {
+        if (!rateLimitService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Too many login attempts. Please try again later.");
+        }
+        return ResponseEntity.ok(new AuthResponse(demoService.logIn()));
     }
 }
