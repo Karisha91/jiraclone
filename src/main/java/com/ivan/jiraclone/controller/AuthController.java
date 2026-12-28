@@ -6,9 +6,9 @@ import com.ivan.jiraclone.dto.AuthResponse;
 import com.ivan.jiraclone.dto.RegisterRequest;
 import com.ivan.jiraclone.model.User;
 import com.ivan.jiraclone.security.JwtUtil;
+import com.ivan.jiraclone.service.DemoService;
 import com.ivan.jiraclone.service.RateLimitService;
 import com.ivan.jiraclone.service.UserService;
-import io.github.bucket4j.Bucket;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -30,51 +30,41 @@ public class AuthController {
     private final UserService userService;
     private final BCryptPasswordEncoder passwordEncoder;
     private final RateLimitService rateLimitService;
+    private final DemoService demoService;
 
     public AuthController(AuthenticationManager authenticationManager,
                           JwtUtil jwtUtil,
                           UserService userService,
-                          BCryptPasswordEncoder passwordEncoder, RateLimitService rateLimitService) {
+                          BCryptPasswordEncoder passwordEncoder, RateLimitService rateLimitService,
+                          DemoService demoService) {
         this.authenticationManager = authenticationManager;
         this.jwtUtil = jwtUtil;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.rateLimitService = rateLimitService;
+        this.demoService = demoService;
     }
 
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest regRequest, HttpServletRequest request) {
+        if (!rateLimitService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Too many register attempts. Please try again later.");
+        }
         User user = new User();
         user.setUsername(regRequest.getUsername());
         user.setPassword(passwordEncoder.encode(regRequest.getPassword()));
         user.setEmail(regRequest.getEmail());
-        user.setRole(regRequest.getRole());
-        String clientIP = request.getHeader("X-Forwarded-For");
-
-        if (clientIP == null || clientIP.isEmpty()) {
-            clientIP =request.getRemoteAddr();
-        }
-        Bucket bucket = rateLimitService.resolveBucket(clientIP);
-        if (bucket.tryConsume(1)) {
-            return ResponseEntity.ok(userService.createUser(user));
-        }  else {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body("Too many register attempts. Please try again later.");
-        }
-
+        // Never from the request, or anyone could make themselves an admin
+        user.setRole("DEVELOPER");
+        return ResponseEntity.ok(userService.convertToDTO(userService.createUser(user)));
 
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody AuthRequest request, HttpServletRequest httpRequest) {
-        String clientIP = httpRequest.getHeader("X-Forwarded-For");
-
-        if (clientIP == null || clientIP.isEmpty()) {
-            clientIP = httpRequest.getRemoteAddr();
-        }
-        Bucket bucket = rateLimitService.resolveBucket(clientIP);
-        if (bucket.tryConsume(1)) {
+        if (rateLimitService.allowRequest(httpRequest)) {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             request.getUsername(),
@@ -89,5 +79,15 @@ public class AuthController {
                     .body("Too many login attempts. Please try again later.");
         }
 
+    }
+
+    /** Opens the shared demo account. It needs no password, so none has to be published. */
+    @PostMapping("/demo")
+    public ResponseEntity<?> demo(HttpServletRequest request) {
+        if (!rateLimitService.allowRequest(request)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Too many login attempts. Please try again later.");
+        }
+        return ResponseEntity.ok(new AuthResponse(demoService.logIn()));
     }
 }

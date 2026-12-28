@@ -15,9 +15,12 @@ import com.ivan.jiraclone.service.IssueService;
 import com.ivan.jiraclone.service.NotificationService;
 import com.ivan.jiraclone.service.ProjectService;
 import com.ivan.jiraclone.service.UserService;
+import com.ivan.jiraclone.service.DeletionService;
+import com.ivan.jiraclone.service.WorkspaceAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.mail.javamail.JavaMailSender;
 
 import java.security.Principal;
@@ -36,6 +39,8 @@ public class IssueServiceTest {
     private ProjectService projectService;
     private JavaMailSender javaMailSender;
     private Principal principal;
+    private WorkspaceAccess workspaceAccess;
+    private DeletionService deletionService;
 
     private Project projectWithWorkspace() {
         Workspace workspace = new Workspace();
@@ -56,7 +61,10 @@ public class IssueServiceTest {
         NotificationService notificationService = Mockito.mock(NotificationService.class);
         principal = Mockito.mock(Principal.class);
         Mockito.when(principal.getName()).thenReturn("admin");
-        issueService = new IssueService(issueRepository, notificationService, userService, auditLogService, projectService, javaMailSender);
+        workspaceAccess = Mockito.mock(WorkspaceAccess.class);
+        deletionService = Mockito.mock(DeletionService.class);
+        Mockito.when(workspaceAccess.canSee(Mockito.any(), Mockito.eq(principal))).thenReturn(true);
+        issueService = new IssueService(issueRepository, notificationService, userService, auditLogService, projectService, javaMailSender, workspaceAccess, deletionService);
     }
 
     @Test
@@ -72,15 +80,14 @@ public class IssueServiceTest {
         request.setStatus(Status.TO_DO);
         request.setPriority(Priority.LOW);
         request.setProjectId(1L);
-        request.setReporterId(1L);
 
         Issue issue = new Issue();
         issue.setReporter(reporter);
         issue.setProject(project);
         issue.setTitle("Test issue");
 
-        Mockito.when(userService.getUserById(1L)).thenReturn(reporter);
-        Mockito.when(projectService.getProjectById(1L)).thenReturn(project);
+        Mockito.when(userService.findByUsername("admin")).thenReturn(reporter);
+        Mockito.when(projectService.getProjectById(1L, principal)).thenReturn(project);
         Mockito.when(issueRepository.save(Mockito.any(Issue.class))).thenReturn(issue);
 
         IssueDTO issueSaved = issueService.addIssue(request, principal);
@@ -102,8 +109,8 @@ public class IssueServiceTest {
 
         List<Issue> issues = Arrays.asList(issue, issue2);
 
-        Mockito.when(issueRepository.findAll()).thenReturn(issues);
-        List<IssueDTO> issuesDTO = issueService.getAllIssues();
+        Mockito.when(issueRepository.findAll(Mockito.<Specification<Issue>>any())).thenReturn(issues);
+        List<IssueDTO> issuesDTO = issueService.getAllIssues(principal);
 
         assertEquals(2, issuesDTO.size());
     }
@@ -117,7 +124,7 @@ public class IssueServiceTest {
         issue.setProject(project);
         Mockito.when(issueRepository.findById(issue.getId())).thenReturn(Optional.of(issue));
 
-        Issue saved = issueService.getIssueById(issue.getId());
+        Issue saved = issueService.getIssueById(issue.getId(), principal);
         assertEquals(issue, saved);
     }
 
@@ -136,7 +143,8 @@ public class IssueServiceTest {
         Mockito.when(issueRepository.findById(issue.getId())).thenReturn(Optional.of(issue));
         issueService.deleteIssueById(issue.getId(), principal);
 
-        Mockito.verify(issueRepository, Mockito.times(1)).delete(issue);
+        Mockito.verify(workspaceAccess).requireManager(1L, principal);
+        Mockito.verify(deletionService, Mockito.times(1)).deleteIssue(issue.getId());
     }
 
     @Test
@@ -187,7 +195,7 @@ public class IssueServiceTest {
         issue.setProject(project);
         Mockito.when(issueRepository.findByProjectId(issue.getProject().getId())).thenReturn(List.of(issue));
 
-        List<IssueDTO> result = issueService.getIssuesByProjectId(issue.getProject().getId());
+        List<IssueDTO> result = issueService.getIssuesByProjectId(issue.getProject().getId(), principal);
         assertEquals(1, result.size());
         assertEquals(issue.getDescription(), result.get(0).getDescription());
     }
@@ -199,8 +207,8 @@ public class IssueServiceTest {
         issue.setId(1L);
         issue.setDescription("Test issue");
         issue.setProject(project);
-        Mockito.when(issueRepository.findByStatus(issue.getStatus())).thenReturn(List.of(issue));
-        List<IssueDTO> result = issueService.getIssuesByStatus(issue.getStatus());
+        Mockito.when(issueRepository.findAll(Mockito.<Specification<Issue>>any())).thenReturn(List.of(issue));
+        List<IssueDTO> result = issueService.getIssuesByStatus(issue.getStatus(), principal);
         assertEquals(1, result.size());
         assertEquals(issue.getDescription(), result.get(0).getDescription());
     }
@@ -213,9 +221,9 @@ public class IssueServiceTest {
         issue.setDescription("Test issue");
         issue.setProject(project);
 
-        Mockito.when(issueRepository.findByProjectIdAndStatus(issue.getProject().getId(), issue.getStatus())).thenReturn(List.of(issue));
+        Mockito.when(issueRepository.findAll(Mockito.<Specification<Issue>>any())).thenReturn(List.of(issue));
 
-        List<IssueDTO> result = issueService.getIssuesByProjectIdAndStatus(issue.getProject().getId(), issue.getStatus());
+        List<IssueDTO> result = issueService.getIssuesByProjectIdAndStatus(issue.getProject().getId(), issue.getStatus(), principal);
         assertEquals(1, result.size());
         assertEquals(issue.getDescription(), result.getFirst().getDescription());
     }

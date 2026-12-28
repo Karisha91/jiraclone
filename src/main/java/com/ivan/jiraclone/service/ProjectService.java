@@ -2,7 +2,6 @@ package com.ivan.jiraclone.service;
 import com.ivan.jiraclone.Repository.IssueRepository;
 import com.ivan.jiraclone.dto.CreateProjectRequest;
 import com.ivan.jiraclone.dto.IssueDTO;
-import com.ivan.jiraclone.dto.WorkspaceResponse;
 import com.ivan.jiraclone.enums.AuditAction;
 
 
@@ -14,6 +13,7 @@ import com.ivan.jiraclone.model.Project;
 import com.ivan.jiraclone.model.Workspace;
 import org.springframework.stereotype.Service;
 
+import jakarta.transaction.Transactional;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,28 +24,35 @@ public class ProjectService {
 
     private final ProjectRepository projectRepository;
     private final AuditLogService auditLogService;
-    private final WorkspaceService workspaceService;
+    private final WorkspaceAccess workspaceAccess;
     private final IssueRepository issueRepository;
+    private final DeletionService deletionService;
 
-    public ProjectService(ProjectRepository projectRepository, AuditLogService auditLogService,WorkspaceService workspaceService, IssueRepository issueRepository) {
+    public ProjectService(ProjectRepository projectRepository, AuditLogService auditLogService, WorkspaceAccess workspaceAccess,
+                          IssueRepository issueRepository, DeletionService deletionService) {
         this.projectRepository = projectRepository;
         this.auditLogService = auditLogService;
-        this.workspaceService = workspaceService;
+        this.workspaceAccess = workspaceAccess;
         this.issueRepository = issueRepository;
+        this.deletionService = deletionService;
     }
 
-    public Project getProjectById(Long id) {
-        return projectRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
+    /** The project, if the person belongs to its workspace. */
+    public Project getProjectById(Long id, Principal principal) {
+        return projectRepository.findById(id)
+                .filter(project -> workspaceAccess.canSee(project, principal))
+                .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + id));
     }
 
-    public List<ProjectDTO> getAllProjectsByWorkspaceId(Long workspaceId) {
+    public List<ProjectDTO> getAllProjectsByWorkspaceId(Long workspaceId, Principal principal) {
+        workspaceAccess.requireMember(workspaceId, principal);
         List<Project> projects = projectRepository.findByWorkspaceId(workspaceId);
         return projects.stream().map(this::convertToDTO).collect(Collectors.toList());
     }
 
     public ProjectDTO createProject(CreateProjectRequest request, Principal principal) {
         Project project = new Project();
-        Workspace workspace = workspaceService.getRealWorkspace(request.getWorkspaceId());
+        Workspace workspace = workspaceAccess.requireManager(request.getWorkspaceId(), principal);
         project.setName(request.getProjectName());
         project.setDescription(request.getDescription());
         project.setWorkspace(workspace);
@@ -55,7 +62,8 @@ public class ProjectService {
     }
 
     public ProjectDTO updateProject(Long id, CreateProjectRequest request, Principal principal) {
-        Project existingProject = getProjectById(id);
+        Project existingProject = getProjectById(id, principal);
+        workspaceAccess.requireManager(existingProject.getWorkspace().getId(), principal);
         existingProject.setName(request.getProjectName());
         existingProject.setDescription(request.getDescription());
         Project updated = projectRepository.save(existingProject);
@@ -63,10 +71,12 @@ public class ProjectService {
         return convertToDTO(updated);
     }
 
+    @Transactional
     public void deleteProject(Long id, Principal principal) {
-        Project existingProject = getProjectById(id);
+        Project existingProject = getProjectById(id, principal);
+        workspaceAccess.requireManager(existingProject.getWorkspace().getId(), principal);
         auditLogService.logAction(principal.getName(), AuditAction.PROJECT_DELETED, "Project", id, existingProject.getName());
-        projectRepository.deleteById(id);
+        deletionService.deleteProject(id);
 
     }
 

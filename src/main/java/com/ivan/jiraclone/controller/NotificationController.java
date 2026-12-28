@@ -2,11 +2,10 @@ package com.ivan.jiraclone.controller;
 
 
 import com.ivan.jiraclone.dto.NotificationDTO;
-import com.ivan.jiraclone.model.Notification;
 import com.ivan.jiraclone.service.NotificationService;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.ArrayList;
+import java.security.Principal;
 import java.util.List;
 
 @RestController
@@ -24,14 +23,14 @@ public class NotificationController {
         this.notificationService = notificationService;
 
     }
-    @GetMapping("/{userId}")
-    public List<NotificationDTO> getNotifications(@PathVariable Long userId) {
-       return notificationService.getNotificationsForCurrentUser(userId);
+    @GetMapping
+    public List<NotificationDTO> getNotifications(Principal principal) {
+       return notificationService.getNotificationsForCurrentUser(principal);
 
     }
     @PutMapping("/{id}/read")
-    public NotificationDTO markAsRead(@PathVariable Long id) {
-        return notificationService.markAsRead(id);
+    public NotificationDTO markAsRead(@PathVariable Long id, Principal principal) {
+        return notificationService.markAsRead(id, principal);
     }
 
 

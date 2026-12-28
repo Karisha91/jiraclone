@@ -2,14 +2,16 @@ package com.ivan.jiraclone.controller;
 
 
 import com.ivan.jiraclone.dto.*;
+import com.ivan.jiraclone.enums.Priority;
 import com.ivan.jiraclone.enums.Status;
-import com.ivan.jiraclone.model.Issue;
 import com.ivan.jiraclone.service.IssueService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import java.security.Principal;
 import java.util.List;
@@ -26,15 +28,14 @@ public class IssueController {
     }
 
     @GetMapping
-    public List<IssueDTO> getAllIssues() {
-        return issueService.getAllIssues();
+    public List<IssueDTO> getAllIssues(Principal principal) {
+        return issueService.getAllIssues(principal);
     }
 
     @GetMapping("/{id}")
-    public IssueDTO getIssueById(@PathVariable Long id) {
-        return issueService.getIssueDTOById(id);
+    public IssueDTO getIssueById(@PathVariable Long id, Principal principal) {
+        return issueService.getIssueDTOById(id, principal);
     }
-    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     public void deleteIssueById(@PathVariable Long id, Principal principal) {
         issueService.deleteIssueById(id, principal);
@@ -56,23 +57,28 @@ public class IssueController {
     @GetMapping("/project/{projectId}")
     public Page<IssueDTO> getIssuesByProjectId(@PathVariable Long projectId,
                                                @RequestParam(defaultValue = "0") int page,
-                                               @RequestParam(defaultValue = "10") int size) {
-        Pageable pageable = Pageable.ofSize(size).withPage(page);
-        return issueService.getIssuesByProjectId(projectId, pageable);
+                                               @RequestParam(defaultValue = "10") int size,
+                                               @RequestParam(required = false) Status status,
+                                               @RequestParam(required = false) Priority priority,
+                                               @RequestParam(defaultValue = "false") boolean mine,
+                                               Principal principal) {
+        // Without a fixed order the same issue could show up on two pages
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
+        return issueService.getIssuesByProjectId(projectId, status, priority, mine, pageable, principal);
     }
 
     @GetMapping("/status/{status}")
-    public List<IssueDTO> getIssuesByStatus(@PathVariable Status status) {
-        return issueService.getIssuesByStatus(status);
+    public List<IssueDTO> getIssuesByStatus(@PathVariable Status status, Principal principal) {
+        return issueService.getIssuesByStatus(status, principal);
     }
 
     @GetMapping("project/{projectId}/status/{status}")
-    public List<IssueDTO> getIssuesByProjectIdAndStatus(@PathVariable Long projectId,@PathVariable Status status) {
-        return issueService.getIssuesByProjectIdAndStatus(projectId, status);
+    public List<IssueDTO> getIssuesByProjectIdAndStatus(@PathVariable Long projectId,@PathVariable Status status, Principal principal) {
+        return issueService.getIssuesByProjectIdAndStatus(projectId, status, principal);
     }
     @GetMapping("assignee/{assigneeId}")
-    public List<IssueDTO> getIssuesByAssigneeId(@PathVariable Long assigneeId) {
-        return issueService.getIssuesByAssigneeId(assigneeId);
+    public List<IssueDTO> getIssuesByAssigneeId(@PathVariable Long assigneeId, Principal principal) {
+        return issueService.getIssuesByAssigneeId(assigneeId, principal);
     }
     @PreAuthorize("hasRole('DEVELOPER') or hasRole('ADMIN')")
     @PutMapping("/{id}/assign")
@@ -83,8 +89,7 @@ public class IssueController {
     }
     @GetMapping("/my-assigned")
     public List<IssueDTO> getIssuesAssignedToMe(Principal principal) {
-        String username = principal.getName();
-        return issueService.getIssuesAssignedToUser(username);
+        return issueService.getIssuesAssignedToMe(principal);
     }
     @PreAuthorize("hasRole('DEVELOPER') or hasRole('ADMIN')")
     @PatchMapping("/{id}/move")
@@ -93,8 +98,8 @@ public class IssueController {
     }
 
     @GetMapping("/{projectId}/board")
-    public List<IssueDTO> getIssuesForBoard(@PathVariable Long projectId) {
-        return issueService.getIssuesByProjectId(projectId);
+    public List<IssueDTO> getIssuesForBoard(@PathVariable Long projectId, Principal principal) {
+        return issueService.getIssuesByProjectId(projectId, principal);
     }
 }
 
