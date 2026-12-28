@@ -11,7 +11,7 @@ import lombok.Data;
 public class UpdateIssueRequest {
     @NotBlank
     private String title;
-    @NotBlank
+    /** Optional, as when the issue is created. */
     private String description;
     @NotNull
     private Status  status;

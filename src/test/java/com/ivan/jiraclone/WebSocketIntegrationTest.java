@@ -88,6 +88,7 @@ class WebSocketIntegrationTest extends IntegrationTest {
         String message = received.poll(5, TimeUnit.SECONDS);
         assertNotNull(message);
         assertTrue(message.contains(alice.username() + " added you to"), message);
+        assertTrue(message.matches(".*\"createdAt\":\"[^\"]+Z\".*"), message);
     }
 
     @Test

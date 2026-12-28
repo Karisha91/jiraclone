@@ -13,6 +13,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.security.Principal;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,11 +40,9 @@ public class NotificationService {
 
     public void sendNotification(Long userId, String message, Long issueId, Long workspaceId) {
         Notification notification  = saveNotification(userId, message, issueId, workspaceId);
-        NotificationDTO notificationDTO = new NotificationDTO(notification.getId(), message, workspaceId, issueId, notification.isRead());
-
         messagingTemplate.convertAndSend(
                 "/queue/notifications/" + userId,
-                notificationDTO
+                convertToDto(notification)
         );
     }
 
@@ -72,13 +71,22 @@ public class NotificationService {
     public List<NotificationDTO> convertToDto(List<Notification> notifications) {
         List<NotificationDTO> dtos = new ArrayList<>();
         for (Notification notification : notifications) {
-            dtos.add(new NotificationDTO(notification.getId(),
-                    notification.getMessage(),
-                    notification.getWorkspace() != null ? notification.getWorkspace().getId() : null,
-                    notification.getIssue() != null ? notification.getIssue().getId() : null,
-                    notification.isRead()));
+            dtos.add(convertToDto(notification));
         }
         return dtos;
+    }
+
+    private NotificationDTO convertToDto(Notification notification) {
+        return new NotificationDTO(
+                notification.getId(),
+                notification.getMessage(),
+                notification.getWorkspace() != null ? notification.getWorkspace().getId() : null,
+                notification.getIssue() != null ? notification.getIssue().getId() : null,
+                notification.isRead(),
+                // Saved in the time zone of the server
+                notification.getCreatedAt() != null
+                        ? notification.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant() : null
+        );
     }
 
     public NotificationDTO markAsRead(Long id, Principal principal) {
@@ -87,13 +95,7 @@ public class NotificationService {
                 .orElseThrow(() ->  new ResourceNotFoundException("Notification not found"));
         notification.setRead(true);
         notificationRepository.save(notification);
-        return new NotificationDTO(
-                notification.getId(),
-                notification.getMessage(),
-                notification.getWorkspace() != null ? notification.getWorkspace().getId() : null,
-                notification.getIssue() != null ? notification.getIssue().getId() : null,
-                notification.isRead()
-        );
+        return convertToDto(notification);
     }
 
 

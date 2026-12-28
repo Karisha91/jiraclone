@@ -12,6 +12,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -234,11 +236,22 @@ class SecurityIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void anIssueWithoutADescriptionCanBeChanged() {
+        long id = post(alice, "/api/issues", Map.of("title", "Issue", "status", "TO_DO", "priority", "LOW",
+                "projectId", projectId)).json().get("id").asLong();
+        Answer changed = put(alice, "/api/issues/" + id, Map.of("title", "Issue", "description", "", "status", "DONE", "priority", "LOW"));
+        assertEquals(200, changed.status());
+        assertEquals("DONE", changed.json().get("status").asText());
+    }
+
+    @Test
     void notificationsBelongToOnePerson() {
         addMember(alice, workspaceId, bob);
         var bobs = get(bob, "/api/notifications").json();
         assertEquals(1, bobs.size());
         assertEquals(workspaceId, bobs.get(0).get("workspaceId").asLong());
+        Instant createdAt = Instant.parse(bobs.get(0).get("createdAt").asText());
+        assertTrue(Duration.between(createdAt, Instant.now()).abs().toMinutes() < 1, "Created just now, not " + createdAt);
         assertEquals(0, get(alice, "/api/notifications").json().size());
 
         String url = "/api/notifications/" + bobs.get(0).get("id").asLong() + "/read";
