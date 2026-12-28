@@ -28,8 +28,7 @@ The REST API of a project management app, with Java 21 and Spring Boot: workspac
 - JavaMailSender / Mailtrap (transactional email — password reset, assignment notifications)
 - Docker (multi-stage Dockerfile + docker-compose)
 - Maven
-- Railway (deployment)
-- Neon PostgreSQL (production database)
+- Railway (deployment and production database)
 
 ---
 
@@ -38,7 +37,7 @@ The REST API of a project management app, with Java 21 and Spring Boot: workspac
 ```mermaid
 flowchart LR
     Browser["React 19 frontend<br/>on Vercel"] -- "REST and WebSocket" --> API["Spring Boot 3.5<br/>on Railway"]
-    API --> DB[("PostgreSQL<br/>on Neon")]
+    API --> DB[("PostgreSQL<br/>on Railway")]
     API -- "payments" --> Stripe
     API -- "pictures" --> Cloudinary
     API -- "email" --> Mailtrap
