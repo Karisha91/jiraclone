@@ -13,7 +13,6 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
 import java.security.Principal;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -83,9 +82,7 @@ public class NotificationService {
                 notification.getWorkspace() != null ? notification.getWorkspace().getId() : null,
                 notification.getIssue() != null ? notification.getIssue().getId() : null,
                 notification.isRead(),
-                // Saved in the time zone of the server
-                notification.getCreatedAt() != null
-                        ? notification.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant() : null
+                ServerTime.toInstant(notification.getCreatedAt())
         );
     }
 

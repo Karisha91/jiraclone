@@ -6,6 +6,7 @@ import com.ivan.jiraclone.dto.CommentDTO;
 import com.ivan.jiraclone.model.Comment;
 import com.ivan.jiraclone.model.Issue;
 import com.ivan.jiraclone.model.User;
+import com.ivan.jiraclone.service.AuditLogService;
 import com.ivan.jiraclone.service.CommentService;
 import com.ivan.jiraclone.service.IssueService;
 import com.ivan.jiraclone.service.UserService;
@@ -35,7 +36,7 @@ public class CommentServiceTest {
         userService = Mockito.mock(UserService.class);
         issueService = Mockito.mock(IssueService.class);
         principal = Mockito.mock(Principal.class);
-        commentService = new CommentService(commentRepository, userService, issueService);
+        commentService = new CommentService(commentRepository, userService, issueService, Mockito.mock(AuditLogService.class));
     }
 
     @Test
