@@ -6,15 +6,19 @@ import com.ivan.jiraclone.exception.BadRequestException;
 import com.ivan.jiraclone.exception.ResourceNotFoundException;
 import com.ivan.jiraclone.model.PasswordResetToken;
 import com.ivan.jiraclone.model.User;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class PasswordResetService {
 
@@ -22,16 +26,24 @@ public class PasswordResetService {
     private final UserService userService;
     private final JavaMailSender javaMailSender;
     private final PasswordEncoder passwordEncoder;
+    private final String frontendUrl;
 
-    public PasswordResetService(PasswordResetTokenRepository passwordResetTokenRepository, UserService userService, JavaMailSender javaMailSender,  PasswordEncoder passwordEncoder) {
+    public PasswordResetService(PasswordResetTokenRepository passwordResetTokenRepository, UserService userService, JavaMailSender javaMailSender,  PasswordEncoder passwordEncoder,
+                                @Value("${app.frontend.url}") String frontendUrl) {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.userService = userService;
         this.javaMailSender = javaMailSender;
         this.passwordEncoder = passwordEncoder;
+        this.frontendUrl = frontendUrl;
     }
 
+    /**
+     * Runs in the background, so the answer takes equally long for known and unknown addresses.
+     * Otherwise the time it takes to send the email would show who has an account.
+     */
+    @Async
     public void forgotPassword(String email) {
-        User user = userService.findByEmail(email);
+        User user = userService.findByEmail(email).orElse(null);
 
         if (user == null) {
             return;
@@ -55,8 +67,12 @@ public class PasswordResetService {
         SimpleMailMessage mailMessage = new SimpleMailMessage();
         mailMessage.setTo(email);
         mailMessage.setSubject("Reset Password Link");
-        mailMessage.setText("Click here to reset your password: http://localhost:5173/reset-password?token=" + token);
-        javaMailSender.send(mailMessage);
+        mailMessage.setText("Click here to reset your password: " + frontendUrl + "/reset-password?token=" + token);
+        try {
+            javaMailSender.send(mailMessage);
+        } catch (MailException e) {
+            log.error("Could not send a password reset email", e);
+        }
 
     }
 

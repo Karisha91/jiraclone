@@ -1,7 +1,8 @@
 package com.ivan.jiraclone.security;
 
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.MalformedJwtException;
 import io.jsonwebtoken.security.Keys;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
@@ -38,38 +39,22 @@ public class JwtUtil {
                 .compact();
     }
 
-    // 2# Extract username
-    public String extractUsername(String token){
-        return Jwts.parserBuilder()
-                .setSigningKey(secretKey)
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
-    }
-
+    /**
+     * 2# Checks the signature and the expiration time, and returns the id of the user the token belongs to.
+     * We identify people by id, not by username: a username can change hands, an id cannot.
+     *
+     * @throws JwtException if the token is expired, changed or not ours
+     */
     public Long extractUserId(String token) {
-        return Jwts.parserBuilder()
+        Long userId = Jwts.parserBuilder()
                 .setSigningKey(secretKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody()
                 .get("userId", Long.class);
-    }
-
-    // 3# Check if token is expired
-    private boolean isTokenExpired(String token){
-        return Jwts.parserBuilder()
-                .setSigningKey(secretKey)
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getExpiration().before(new Date());
-    }
-
-    // 4# Check if username from token matches username from database and expiration time of token
-    public boolean isTokenValid(String token, String username) {
-        final String extractedUsername = extractUsername(token);
-        return extractedUsername.equals(username) && !isTokenExpired(token);
+        if (userId == null) {
+            throw new MalformedJwtException("The token has no userId");
+        }
+        return userId;
     }
 }

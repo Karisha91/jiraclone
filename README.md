@@ -131,9 +131,11 @@ Realtime Layer     →  WebSocket (STOMP/SockJS) notifications
 ### Profile
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| PUT | `/api/profile/username` | Change username (JWT refresh) |
-| PUT | `/api/profile/password` | Change password |
-| POST | `/api/profile/avatar` | Upload avatar (Cloudinary) |
+| GET | `/api/users/me` | Your own account and plan |
+| PUT | `/api/users/me/username` | Change username (JWT refresh) |
+| PUT | `/api/users/me/change-password` | Change password (needs the old one) |
+| POST | `/api/users/me/upload` | Upload avatar (Cloudinary) |
+| DELETE | `/api/users/me` | Delete your account |
 
 ---
 
@@ -161,6 +163,7 @@ The easiest way to run the backend locally. No need to install Java, Maven, or P
 ```bash
 git clone https://github.com/Karisha91/jiraclone
 cd jiraclone
+cp .env.example .env   # then fill in the settings
 docker-compose up --build
 ```
 
@@ -177,13 +180,7 @@ git clone https://github.com/Karisha91/jiraclone
 cd jiraclone
 ```
 
-Update `src/main/resources/application.properties`:
-
-```properties
-spring.datasource.url=jdbc:postgresql://localhost:5432/jiraclone
-spring.datasource.username=your_username
-spring.datasource.password=your_password
-```
+Create an empty database called `jiraclone`. Copy `.env.example` to `.env` and fill in the settings. The tables are made at the first start by the Flyway migrations in `src/main/resources/db/migration`.
 
 ```bash
 ./mvnw spring-boot:run
@@ -195,13 +192,14 @@ spring.datasource.password=your_password
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection URL |
-| `DATABASE_USERNAME` | Database username |
-| `DATABASE_PASSWORD` | Database password |
-| `JWT_SECRET` | Secret key for JWT signing |
+| `SPRING_DATASOURCE_URL` | PostgreSQL connection URL |
+| `SPRING_DATASOURCE_USERNAME` | Database username |
+| `SPRING_DATASOURCE_PASSWORD` | Database password (required) |
+| `JWT_SECRET` | Secret key for JWT signing, at least 32 characters (required) |
+| `FRONTEND_URL` | Address of the frontend. Only this site may call the API, and links in emails go there |
 | `STRIPE_SECRET_KEY` | Stripe API secret key |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook signing secret |
-| `CLOUDINARY_URL` | Cloudinary connection string |
+| `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | Cloudinary account |
 | `MAIL_USERNAME` | SMTP username (Mailtrap) |
 | `MAIL_PASSWORD` | SMTP password (Mailtrap) |
 

@@ -27,6 +27,10 @@ public class CheckoutService {
                 .setSuccessUrl(frontendUrl + "/success?session_id={CHECKOUT_SESSION_ID}")
                 .setCancelUrl(frontendUrl + "/cancel")
                 .putMetadata("userId", String.valueOf(userId))
+                // Also on the subscription, so we know whose it is when Stripe tells us it was cancelled
+                .setSubscriptionData(SessionCreateParams.SubscriptionData.builder()
+                        .putMetadata("userId", String.valueOf(userId))
+                        .build())
                 .addLineItem(
                         SessionCreateParams.LineItem.builder()
                                 .setPrice("price_1U0eBBI0eP3E1HYjaTaljUFk")

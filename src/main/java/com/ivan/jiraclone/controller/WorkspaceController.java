@@ -41,7 +41,7 @@ public class WorkspaceController {
 
     @GetMapping("/{id}")
     public WorkspaceResponse getWorkspace(@PathVariable long id, Principal principal) {
-        return workspaceService.getWorkspace(id);
+        return workspaceService.getWorkspace(id, principal);
 
     }
     @PreAuthorize("hasAnyRole('ADMIN', 'DEVELOPER')")
@@ -76,15 +76,15 @@ public class WorkspaceController {
 
     }
     @GetMapping("/{workspaceId}/projects")
-    public List<ProjectDTO> getAllProjects(@PathVariable long workspaceId) {
-        return projectService.getAllProjectsByWorkspaceId(workspaceId);
+    public List<ProjectDTO> getAllProjects(@PathVariable long workspaceId, Principal principal) {
+        return projectService.getAllProjectsByWorkspaceId(workspaceId, principal);
     }
 
 
     @GetMapping("/{workspaceId}/issues")
-    public List<IssueDTO> getAllIssuesByWorkspaceId(@PathVariable long workspaceId) {
+    public List<IssueDTO> getAllIssuesByWorkspaceId(@PathVariable long workspaceId, Principal principal) {
 
-        return issueService.getAllIssuesByWorkspaceId(workspaceId);
+        return issueService.getAllIssuesByWorkspaceId(workspaceId, principal);
 
     }
 

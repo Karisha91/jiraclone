@@ -1,24 +1,25 @@
 package com.ivan.jiraclone.service;
 
-
 import com.ivan.jiraclone.Repository.UserRepository;
+import com.ivan.jiraclone.Repository.WorkspaceRepository;
+import com.ivan.jiraclone.dto.AccountDTO;
 import com.ivan.jiraclone.dto.ChangePasswordRequest;
 import com.ivan.jiraclone.dto.UserDTO;
 import com.ivan.jiraclone.enums.SubscriptionStatus;
+import com.ivan.jiraclone.exception.BadRequestException;
 import com.ivan.jiraclone.exception.DuplicateResourceException;
 import com.ivan.jiraclone.exception.ResourceNotFoundException;
 import com.ivan.jiraclone.model.User;
 import com.ivan.jiraclone.security.JwtUtil;
-import org.springframework.http.ResponseEntity;
+import jakarta.transaction.Transactional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.multipart.MultipartFile;
 
-
-
-import java.util.ArrayList;
+import java.security.Principal;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class UserService {
@@ -26,18 +27,22 @@ public class UserService {
     private final UserRepository userRepository;
     private final CloudinaryService cloudinaryService;
     private final JwtUtil jwtUtil;
-    private PasswordEncoder passwordEncoder;
+    private final PasswordEncoder passwordEncoder;
+    private final WorkspaceRepository workspaceRepository;
+    private final DeletionService deletionService;
 
-
-    public UserService(UserRepository userRepository, CloudinaryService cloudinaryService, JwtUtil jwtUtil,PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepository, CloudinaryService cloudinaryService, JwtUtil jwtUtil,
+                       PasswordEncoder passwordEncoder, WorkspaceRepository workspaceRepository, DeletionService deletionService) {
         this.userRepository = userRepository;
         this.cloudinaryService = cloudinaryService;
         this.jwtUtil = jwtUtil;
         this.passwordEncoder = passwordEncoder;
+        this.workspaceRepository = workspaceRepository;
+        this.deletionService = deletionService;
     }
 
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    public List<UserDTO> getAllUsers() {
+        return convertToDTO(userRepository.findAll());
     }
 
     public User getUserById(Long id) {
@@ -45,84 +50,134 @@ public class UserService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + id));
     }
 
-    public void deleteUserById(Long id) {
-         userRepository.deleteById(id);
+    public User createUser(User user) {
+        requireFreeUsername(user.getUsername());
+        if (userRepository.findByEmail(user.getEmail()).isPresent()) {
+            throw new DuplicateResourceException("An account with this email already exists");
+        }
+        return saveUnique(user);
     }
 
-    public User createUser(User user) {
-        if (userRepository.findByUsername(user.getUsername()).isPresent()) {
-            throw new DuplicateResourceException("User with username " + user.getUsername() + " already exists");
-        }
-        return userRepository.save(user);
-    }
     public User findByUsername(String username) {
         return userRepository.findByUsername(username).orElseThrow(() ->  new ResourceNotFoundException("User not found: " + username));
     }
 
-    public List<UserDTO> getDevelopers() {
-        List<User> developers = userRepository.findByRole("DEVELOPER");
-        return convertToDTO(developers);
-    }
-    public List<UserDTO> convertToDTO(List<User> users) {
-        List<UserDTO> dtos =  new ArrayList<>();
-        for (User user : users) {
-            UserDTO dto = new UserDTO();
-            dto.setId(user.getId());
-            dto.setUsername(user.getUsername());
-            dtos.add(dto);
-            dto.setAvatarUrl(user.getAvatarUrl());
-        }
-        return dtos;
+    public Optional<User> findByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
-    public ResponseEntity<?> uploadAvatar(Long id, @RequestPart MultipartFile avatar) {
-        User user = userRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("User not found with id: " + id));
-        String url = cloudinaryService.upload(avatar);
-        user.setAvatarUrl(url);
-        userRepository.save(user);
-        return ResponseEntity.ok(url);
+    public List<UserDTO> getDevelopers() {
+        return convertToDTO(userRepository.findByRole("DEVELOPER"));
+    }
+
+    public List<UserDTO> convertToDTO(List<User> users) {
+        return users.stream().map(this::convertToDTO).toList();
+    }
+
+    public UserDTO convertToDTO(User user) {
+        UserDTO dto = new UserDTO();
+        dto.setId(user.getId());
+        dto.setUsername(user.getUsername());
+        dto.setAvatarUrl(user.getAvatarUrl());
+        return dto;
     }
 
     public String getAvatar(Long id) {
-        User user = userRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("User not found with id: " + id));
-        return user.getAvatarUrl();
-
-    }
-
-    public User findByEmail(String email) {
-       return userRepository.findByEmail(email).orElseThrow(() ->  new ResourceNotFoundException("User not found with email: " + email));
+        return getUserById(id).getAvatarUrl();
     }
 
     public void saveUser(User user) {
         userRepository.save(user);
     }
 
-    public ResponseEntity<?> updateUsername(Long id, String username) {
-        User user =  userRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("User not found: " + id));
-        user.setUsername(username);
-        userRepository.save(user);
-        String token = jwtUtil.generateToken(user.getUsername(), user.getId(), user.getRole());
-        return ResponseEntity.ok(token);
+    // --- The account of the person who is logged in ---
 
+    public AccountDTO getAccount(Principal principal) {
+        User user = findByUsername(principal.getName());
+        AccountDTO dto = new AccountDTO();
+        dto.setId(user.getId());
+        dto.setUsername(user.getUsername());
+        dto.setEmail(user.getEmail());
+        dto.setRole(user.getRole());
+        dto.setAvatarUrl(user.getAvatarUrl());
+        dto.setSubscriptionStatus(user.getSubscriptionStatus() != null ? user.getSubscriptionStatus() : SubscriptionStatus.FREE);
+        return dto;
     }
 
-    public ResponseEntity<?> changePassword(Long id, ChangePasswordRequest request) {
-        User user =  userRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("User not found: " + id));
+    @Transactional
+    public void deleteAccount(Principal principal) {
+        User user = findByUsername(principal.getName());
+        if (workspaceRepository.existsByOwnerId(user.getId())) {
+            throw new DuplicateResourceException("Delete your workspaces first. Other people may be using them.");
+        }
+        deletionService.deleteUser(user.getId());
+    }
+
+    public String uploadAvatar(Principal principal, MultipartFile avatar) {
+        User user = findByUsername(principal.getName());
+        String url = cloudinaryService.upload(avatar);
+        user.setAvatarUrl(url);
+        userRepository.save(user);
+        return url;
+    }
+
+    public String updateUsername(Principal principal, String username) {
+        User user = findByUsername(principal.getName());
+        String newUsername = username.trim();
+        if (newUsername.isEmpty()) {
+            throw new BadRequestException("The username cannot be empty");
+        }
+        if (!newUsername.equals(user.getUsername())) {
+            requireFreeUsername(newUsername);
+            user.setUsername(newUsername);
+            saveUnique(user);
+        }
+        return tokenFor(user);
+    }
+
+    public String changePassword(Principal principal, ChangePasswordRequest request) {
+        User user = findByUsername(principal.getName());
+        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+            // Not 401: that would tell the frontend that the login itself has ended
+            throw new BadRequestException("Old password is incorrect");
+        }
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
-        String token = jwtUtil.generateToken(user.getUsername(), user.getId(), user.getRole());
-        return ResponseEntity.ok(token);
+        return tokenFor(user);
     }
 
-    public boolean isPasswordValid(Long id, ChangePasswordRequest request) {
-        User user =  userRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("User not found: " + id));
-        return  passwordEncoder.matches(request.getOldPassword(), user.getPassword());
-    }
-
+    // --- Subscription, called for events from Stripe ---
 
     public void upgradeToPremium(Long userId) {
-        User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
-        user.setSubscriptionStatus(SubscriptionStatus.PREMIUM);
+        setSubscription(userId, SubscriptionStatus.PREMIUM);
+    }
+
+    public void endPremium(Long userId) {
+        setSubscription(userId, SubscriptionStatus.EXPIRED);
+    }
+
+    private void setSubscription(Long userId, SubscriptionStatus status) {
+        User user = getUserById(userId);
+        user.setSubscriptionStatus(status);
         userRepository.save(user);
+    }
+
+    private String tokenFor(User user) {
+        return jwtUtil.generateToken(user.getUsername(), user.getId(), user.getRole());
+    }
+
+    private void requireFreeUsername(String username) {
+        if (userRepository.findByUsername(username).isPresent()) {
+            throw new DuplicateResourceException("The username " + username + " is already taken");
+        }
+    }
+
+    /** Two people can pass the checks above at the same moment. The database then stops the second one. */
+    private User saveUnique(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateResourceException("This username or email is already taken");
+        }
     }
 }

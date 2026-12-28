@@ -33,22 +33,15 @@ public class CommentService {
         this.issueService = issueService;
     }
 
-    public List<CommentDTO> getCommentsByIssueId(Long issueId){
-        List<Comment> comments = commentRepository.findByIssueId(issueId);
-        List<CommentDTO> commentDTOS = new ArrayList<>();
-        for(Comment comment : comments){
-            commentDTOS.add(convertCommentToDTO(comment));
-        }
-        return commentDTOS;
-    }
-    public Page<CommentDTO> getCommentsByIssueId(Long issueId, Pageable pageable){
+    public Page<CommentDTO> getCommentsByIssueId(Long issueId, Pageable pageable, Principal principal){
+        issueService.getIssueById(issueId, principal);
         Page<Comment> comments = commentRepository.findByIssueId(issueId, pageable);
         return comments.map(this::convertCommentToDTO);
 
     }
 
-    public List<CommentDTO> getAllComments(){
-        List<Comment> comments = commentRepository.findAll();
+    public List<CommentDTO> getAllComments(Principal principal){
+        List<Comment> comments = commentRepository.findVisibleTo(principal.getName());
         List<CommentDTO> commentDTOs = new ArrayList<>();
         for(Comment comment : comments){
             commentDTOs.add(convertCommentToDTO(comment));
@@ -71,7 +64,10 @@ public class CommentService {
         String username = principal.getName();
         User user = userService.findByUsername(username);
         Comment comment = commentRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("Comment not found with id: " + id));
-        if(user.getRole().equals("ADMIN") || comment.getAuthor().getId().equals(user.getId())){
+        // Answers 404 if the comment is in a workspace the person does not belong to
+        issueService.getIssueById(comment.getIssue().getId(), principal);
+        boolean isAuthor = comment.getAuthor() != null && comment.getAuthor().getId().equals(user.getId());
+        if(user.getRole().equals("ADMIN") || isAuthor){
             commentRepository.deleteById(id);
         }
         else{
@@ -82,7 +78,7 @@ public class CommentService {
 
 
     public CommentDTO addComment(AddCommentRequest request, Principal principal) {
-        Issue issue = issueService.getIssueById(request.getIssueId());
+        Issue issue = issueService.getIssueById(request.getIssueId(), principal);
         Comment comment = new Comment();
         String username = principal.getName();
         User user = userService.findByUsername(username);

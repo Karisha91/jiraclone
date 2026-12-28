@@ -33,14 +33,15 @@ public class CommentController {
     @GetMapping("/{id}")
     public Page<CommentDTO> getCommentsByIssueId(@PathVariable Long id,
                                                  @RequestParam(defaultValue = "0") int page,
-                                                 @RequestParam(defaultValue = "5") int size) {
+                                                 @RequestParam(defaultValue = "5") int size,
+                                                 Principal principal) {
         Pageable pageable = PageRequest.of(page, size);
-        return commentService.getCommentsByIssueId(id, pageable);
+        return commentService.getCommentsByIssueId(id, pageable, principal);
     }
 
     @GetMapping
-    public List<CommentDTO> getAllComments() {
-        return commentService.getAllComments();
+    public List<CommentDTO> getAllComments(Principal principal) {
+        return commentService.getAllComments(principal);
     }
     @PreAuthorize("hasRole('DEVELOPER') or hasRole('ADMIN')")
     @DeleteMapping("/{id}")

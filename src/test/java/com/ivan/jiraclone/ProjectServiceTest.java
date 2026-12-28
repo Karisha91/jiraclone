@@ -8,7 +8,8 @@ import com.ivan.jiraclone.model.Project;
 import com.ivan.jiraclone.model.Workspace;
 import com.ivan.jiraclone.service.AuditLogService;
 import com.ivan.jiraclone.service.ProjectService;
-import com.ivan.jiraclone.service.WorkspaceService;
+import com.ivan.jiraclone.service.DeletionService;
+import com.ivan.jiraclone.service.WorkspaceAccess;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -25,19 +26,22 @@ public class ProjectServiceTest {
     private ProjectRepository projectRepository;
     private ProjectService projectService;
     private AuditLogService auditLogService;
-    private WorkspaceService workspaceService;
+    private WorkspaceAccess workspaceAccess;
+    private DeletionService deletionService;
     private Principal principal;
     private IssueRepository issueRepository;
 
     @BeforeEach
     void setUp() {
-        projectRepository = Mockito.mock(ProjectRepository.class);
-        auditLogService = Mockito.mock(AuditLogService.class);
-        workspaceService = Mockito.mock(WorkspaceService.class);
-        issueRepository = Mockito.mock(IssueRepository.class);
         principal = Mockito.mock(Principal.class);
         Mockito.when(principal.getName()).thenReturn("admin");
-        projectService = new ProjectService(projectRepository, auditLogService, workspaceService, issueRepository);
+        projectRepository = Mockito.mock(ProjectRepository.class);
+        auditLogService = Mockito.mock(AuditLogService.class);
+        workspaceAccess = Mockito.mock(WorkspaceAccess.class);
+        deletionService = Mockito.mock(DeletionService.class);
+        Mockito.when(workspaceAccess.canSee(Mockito.any(), Mockito.eq(principal))).thenReturn(true);
+        issueRepository = Mockito.mock(IssueRepository.class);
+        projectService = new ProjectService(projectRepository, auditLogService, workspaceAccess, issueRepository, deletionService);
     }
 
     @Test
@@ -62,7 +66,7 @@ public class ProjectServiceTest {
         projects.add(project2);
 
         Mockito.when(projectRepository.findByWorkspaceId(1L)).thenReturn(projects);
-        List<ProjectDTO> dtos = projectService.getAllProjectsByWorkspaceId(1L);
+        List<ProjectDTO> dtos = projectService.getAllProjectsByWorkspaceId(1L, principal);
 
         assertEquals(2, dtos.size());
         assertEquals("E-commerce App", dtos.get(0).getProjectName());
@@ -77,7 +81,7 @@ public class ProjectServiceTest {
         project.setDescription("Online store");
         Mockito.when(projectRepository.findById(1L)).thenReturn(Optional.of(project));
 
-        Project result = projectService.getProjectById(1L);
+        Project result = projectService.getProjectById(1L, principal);
 
         assertEquals(project, result);
     }
@@ -131,11 +135,15 @@ public class ProjectServiceTest {
         Long projectId = 1L;
         Project existingProject = new Project();
         existingProject.setId(projectId);
+        Workspace workspace = new Workspace();
+        workspace.setId(1L);
+        existingProject.setWorkspace(workspace);
 
         Mockito.when(projectRepository.findById(projectId)).thenReturn(Optional.of(existingProject));
 
         projectService.deleteProject(projectId, principal);
-        Mockito.verify(projectRepository, Mockito.times(1)).deleteById(projectId);
+        Mockito.verify(workspaceAccess).requireManager(1L, principal);
+        Mockito.verify(deletionService, Mockito.times(1)).deleteProject(projectId);
     }
 
     @Test

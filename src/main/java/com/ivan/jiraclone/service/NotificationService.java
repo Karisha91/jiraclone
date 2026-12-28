@@ -12,6 +12,7 @@ import com.ivan.jiraclone.model.User;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
+import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -63,8 +64,8 @@ public class NotificationService {
 
     }
 
-    public List<NotificationDTO> getNotificationsForCurrentUser(Long userId) {
-        return convertToDto(notificationRepository.findByUserId(userId));
+    public List<NotificationDTO> getNotificationsForCurrentUser(Principal principal) {
+        return convertToDto(notificationRepository.findByUserUsername(principal.getName()));
 
     }
 
@@ -80,8 +81,10 @@ public class NotificationService {
         return dtos;
     }
 
-    public NotificationDTO markAsRead(Long id) {
-        Notification notification = notificationRepository.findById(id).orElseThrow(() ->  new ResourceNotFoundException("Notification not found"));
+    public NotificationDTO markAsRead(Long id, Principal principal) {
+        Notification notification = notificationRepository.findById(id)
+                .filter(n -> n.getUser() != null && n.getUser().getUsername().equals(principal.getName()))
+                .orElseThrow(() ->  new ResourceNotFoundException("Notification not found"));
         notification.setRead(true);
         notificationRepository.save(notification);
         return new NotificationDTO(
@@ -93,10 +96,6 @@ public class NotificationService {
         );
     }
 
-    public void deleteNotificationsByIssueId(Long id) {
-        List<Notification> notifications = notificationRepository.findByIssueId(id);
-        notificationRepository.deleteAll(notifications);
-    }
 
 
 }

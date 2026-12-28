@@ -25,7 +25,4 @@ public class CreateIssueRequest {
     @NotNull
     private Long projectId;
 
-    @NotNull
-    private Long reporterId;
-
 }

@@ -12,6 +12,9 @@ import com.ivan.jiraclone.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.security.Principal;
 import java.util.List;
@@ -42,8 +45,9 @@ public class CommentServiceTest {
         comment.setContent("Test comment");
         comment.setIssue(new Issue());
 
-        Mockito.when(commentRepository.findByIssueId(1L)).thenReturn(java.util.List.of(comment));
-        List<CommentDTO> commentsDto = commentService.getCommentsByIssueId(1L);
+        Pageable page = PageRequest.of(0, 5);
+        Mockito.when(commentRepository.findByIssueId(1L, page)).thenReturn(new PageImpl<>(List.of(comment)));
+        List<CommentDTO> commentsDto = commentService.getCommentsByIssueId(1L, page, principal).getContent();
 
         assertEquals(1, commentsDto.size());
         assertEquals("Test comment", commentsDto.get(0).getContent());
@@ -55,8 +59,9 @@ public class CommentServiceTest {
         comment.setId(1L);
         comment.setContent("Test comment");
         comment.setIssue(new Issue());
-        Mockito.when(commentRepository.findAll()).thenReturn(java.util.List.of(comment));
-        List<CommentDTO> commentsDto = commentService.getAllComments();
+        Mockito.when(principal.getName()).thenReturn("ivan");
+        Mockito.when(commentRepository.findVisibleTo("ivan")).thenReturn(java.util.List.of(comment));
+        List<CommentDTO> commentsDto = commentService.getAllComments(principal);
         assertEquals(1, commentsDto.size());
         assertEquals("Test comment", commentsDto.get(0).getContent());
     }
@@ -107,7 +112,7 @@ public class CommentServiceTest {
         comment.setCreatedAt(java.time.LocalDateTime.now());
 
         Mockito.when(userService.findByUsername("ivan")).thenReturn(user);
-        Mockito.when(issueService.getIssueById(1L)).thenReturn(issue);
+        Mockito.when(issueService.getIssueById(1L, principal)).thenReturn(issue);
         Mockito.when(commentRepository.save(Mockito.any(Comment.class))).thenReturn(comment);
 
         commentService.addComment(request, principal);
